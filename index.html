@@ -261,7 +261,7 @@ const SB_URL='https://jxswqiirvlyggrdidqnc.supabase.co',SB_KEY='sb_publishable_R
 const CASA=['lostinlaparra@gmail.com','mariateland@gmail.com'];
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 window.CABAC_SB=sb;
-window.CABAC_BUILD='1795947063';
+window.CABAC_BUILD='1795947876';
 {let mirando=false;const mira=async()=>{if(mirando||document.hidden)return;mirando=true;try{const t=await (await fetch('./?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/CABAC_BUILD='(\d+)'/);
   if(m&&m[1]!==window.CABAC_BUILD){const ae=document.activeElement;if(!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))location.reload();}}catch(e){}mirando=false};
  document.addEventListener('visibilitychange',mira);window.addEventListener('focus',mira);setInterval(mira,30*60*1000);setTimeout(mira,4000);}
@@ -540,25 +540,48 @@ function ponCat(n,f,p,sec,fecha){const ex=catItems().find(c=>norm(c.n)===norm(n)
   for(const i of S.compra)if(ckey(i)===k&&!i.hecho)i.precio=p;return k}
 function siembra(){if(S.seed1)return false;S.seed1=true;S.ticketMap=S.ticketMap||{};for(const x of SEED){const k=ponCat(x.n,x.f,x.p,x.sec,'2026-11-27');S.ticketMap[tkey(x.t)]=k}return true}
 const bonito=t=>{t=String(t).replace(/\bC\/SAL\b/i,'con sal').replace(/\bP-(\d+)\b/i,'pack $1').replace(/^Q\.\s*/i,'Queso ').replace(/\s+/g,' ').trim().toLowerCase();return t.charAt(0).toUpperCase()+t.slice(1)};
-function leeTicket(tx){const L=String(tx).split(/\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean),out=[];let pend=null,total=null,m;
+function leeTicket(tx){const SK=/tarjeta|\biva\b|base imp|cuota|factura|mercadona|descrip|op:|debit|alacant|calderon|a-4610|devoluc|ticket|whatsapp|correo|bancaria|p\.?\s*unit/i;
+  const L=String(tx).split(/\n/).map(x=>x.replace(/[|"“”`_=~*]+/g,' ').replace(/\s+/g,' ').trim()).filter(Boolean),out=[];let pend=null,total=null,m;
+  const pr=t=>{t=String(t).replace(/\s/g,'');if(/^\d{3,4}$/.test(t))t=t.slice(0,-2)+','+t.slice(-2);return num(t)};
   for(const l of L){
-    if(m=/^TOTAL\s*\(?€?\)?\s*:?\s*(\d+[.,]\d{2})\b/i.exec(l)){if(total==null)total=num(m[1]);continue}
-    if(m=/^(\d+[.,]\d{3})\s*kg\s+(\d+[.,]\d{2})\s*€\s*\/\s*kg\s+(\d+[.,]\d{2})$/i.exec(l)){if(pend){out.push({t:pend,kg:num(m[1]),pk:num(m[2]),p:num(m[3])});pend=null}continue}
-    if(m=/^(\d{1,2})\s+(.*[a-zñáéíóú].*?)\s+(\d+[.,]\d{2})(?:\s+(\d+[.,]\d{2}))?$/i.exec(l)){const q=+m[1],a=num(m[2+1]),b=m[4]?num(m[4]):null;out.push({t:m[2],q,p:b!=null?a:(q>1?a/q:a)});pend=null;continue}
-    if(/^(pescado|carne|fruta|verdura|charcuter)/i.test(l)&&!/\d/.test(l))continue;
-    if(m=/^(?:\d{1,2}\s+)?([a-zñáéíóú][^€\d]{2,})$/i.exec(l))pend=m[1].trim()}
+    if(m=/^t[o0]?tal\b[^0-9]*(\d{1,4}[.,]\d{1,2})/i.exec(l)){if(total==null){const v=num(m[1]);if(v>0)total=v}continue}
+    if(SK.test(l))continue;
+    if(m=/(\d+[.,]\d{3})\s*k\S*\s+(\d+[.,]\s?\d{2})\s*€?\s*\/?\s*k/i.exec(l)){if(pend){const kg=num(m[1]),pk=pr(m[2]),o={t:pend,kg,pk,p:Math.round(kg*pk*100)/100},u=out[out.length-1];if(u&&u.t===pend&&u.p==null)Object.assign(u,o);else out.push(o);pend=null}continue}
+    if(/^(pescado|carne|fruta|verdura|charcuter)\b/i.test(l))continue;
+    if(m=/^(?:([1-9])\s+|[|lIJ]\s*)?([A-ZÑÁÉÍÓÚ][A-ZÑÁÉÍÓÚ0-9 .,%\/\-]{2,}?)\s+(\d{1,3}[.,]\s?\d{2}|\d{3,4})(?=\s|$)/.exec(l)){
+      const nom=m[2].replace(/[\s.,\-]+$/,'').trim(),q=+(m[1]||1),v=pr(m[3]);if(/[A-ZÑ]{3}/.test(nom)&&v>0&&v<200){out.push({t:nom,q,p:q>1?v/q:v});pend=null;continue}}
+    if(m=/^(?:[1-9]\s+|[|lIJ]\s*)?([A-ZÑÁÉÍÓÚ][A-ZÑÁÉÍÓÚ0-9 .,%\/\-]{2,})/.exec(l)){const nom=m[1].trim().replace(/(\s+\S{1,2})+$/,'').replace(/[\s.,\-]+$/,'').trim();if(/[A-ZÑ]{3}/.test(nom)){out.push({t:nom,q:1,p:null});pend=nom;continue}}
+    if(m=/^(?:[1-9]\s+)?([A-Za-zÑñÁÉÍÓÚáéíóú][A-Za-zÑñÁÉÍÓÚáéíóú .,\/\-]{2,})$/.exec(l))pend=m[1].replace(/(\s+\S{1,2})+$/,'').trim()}
   return{items:out,total}}
-function aplicaTicket(tx){const R=leeTicket(tx);if(!R.items.length&&R.total==null)return'No he encontrado líneas de productos. Copia el texto del ticket entero y pégalo.';
-  S.ticketMap=S.ticketMap||{};let nuevos=0,act=0,marcados=0;
-  for(const it of R.items){const key=tkey(it.t);let k=S.ticketMap[key];
-    if(!k||!S.catalogo[k]){const nom=bonito(it.t),c=busca(nom,1,true)[0];if(c&&!it.kg)k=c.k;else{k=null}}
-    if(k){S.catalogo[k].precio=it.kg?it.pk:it.p;S.catalogo[k].f=new Date().toISOString().slice(0,10);act++}
-    else{k=ponCat(bonito(it.t),it.kg?'1 kg a granel':'',it.kg?it.pk:it.p,guessSec(bonito(it.t)));nuevos++}
-    S.ticketMap[key]=k;
-    const nom=bonito(it.t);for(const i of S.compra){if(i.hecho)continue;const ws=norm(i.ing||i.producto).replace(/(es|s)\b/g,'').split(/[^a-z0-9ñ]+/).filter(v=>v.length>2&&!STOP.has(v));
-      if(ckey(i)===k||norm(i.producto)===norm(nom)||ws.length&&ws.every(v=>norm(k+' '+nom).includes(v))){i.hecho=true;delete i.rev;marcados++}}}
+function casaTicket(t){const tk=tkey(t).split(' ').filter(Boolean);if(!tk.length)return null;
+  const cerca2=(a,b)=>{if(a===b)return true;if(a.length<4||b.length<4)return false;const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const x=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=x}}return d[b.length]<=(a.length>=7?2:1)};
+  let best=null,bs=0;for(const [k,ck] of Object.entries(S.ticketMap||{})){if(!S.catalogo[ck])continue;const kt=k.split(' ').filter(Boolean);const sc=kt.filter(a=>tk.some(b=>cerca2(a,b))).length/Math.max(kt.length,tk.length);if(sc>bs){bs=sc;best=ck}}
+  return bs>=0.6?best:null}
+function aplicaTicket(tx){const R=leeTicket(tx);if(!R.items.length&&R.total==null)return'No he encontrado líneas de productos en el ticket.';
+  S.ticketMap=S.ticketMap||{};let nuevos=0,act=0,marcados=0,rec=0;
+  for(const it of R.items){const key=tkey(it.t),nom=bonito(it.t);let k=S.ticketMap[key];if(!k||!S.catalogo[k])k=casaTicket(it.t);
+    if(!k){const c=busca(nom,1,true)[0];if(c)k=c.k}
+    const pn=it.kg?it.pk:it.p;
+    if(k&&S.catalogo[k]){rec++;const p0=+S.catalogo[k].precio;if(pn!=null&&pn>0&&(!p0||Math.abs(pn-p0)/p0<=0.6)){if(pn!==p0)act++;S.catalogo[k].precio=pn;S.catalogo[k].f=new Date().toISOString().slice(0,10)}S.ticketMap[key]=k}
+    else if(/^[a-zñ%\/ .-]+$/.test(tkey(it.t))&&tkey(it.t).replace(/[^a-zñ]/g,'').length>=5&&pn!=null&&pn>0&&it.p!=null){k=ponCat(nom,it.kg?'1 kg a granel':'',pn,guessSec(nom));S.ticketMap[key]=k;nuevos++;rec++}
+    if(!k)continue;const cn=(catItems().find(c=>c.k===k)||{}).n||nom;
+    for(const i of S.compra){if(i.hecho)continue;const ws=norm(i.ing||i.producto).replace(/(es|s)\b/g,'').split(/[^a-z0-9ñ]+/).filter(v=>v.length>2&&!STOP.has(v));
+      if(ckey(i)===k||norm(i.producto)===norm(cn)||ws.length&&ws.every(v=>norm(k).includes(v))){i.hecho=true;delete i.rev;marcados++}}}
   if(R.total!=null)S.real={total:R.total};
-  return`Leídas ${R.items.length} líneas: ${act} precios actualizados y ${nuevos} productos nuevos en el catálogo; ${marcados} de la lista marcados como comprados.${R.total!=null?' Gasto real: '+eur(R.total)+'.':''}`}
+  return`He reconocido ${rec} productos del ticket: ${marcados} marcados como comprados en la lista, ${act} precios actualizados${nuevos?' y '+nuevos+' productos nuevos en el catálogo':''}.${R.total!=null?' Total: '+eur(R.total)+' (corrígelo abajo si no cuadra).':' No he podido leer el total: ponlo abajo.'}`}
+async function cargaJS(u,g){if(window[g])return window[g];await new Promise((ok,ko)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=ko;document.head.appendChild(e)});return window[g]}
+async function textoPDF(file){const lib=await cargaJS('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js','pdfjsLib');lib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  const doc=await lib.getDocument({data:await file.arrayBuffer()}).promise;let out=[];for(let n=1;n<=doc.numPages;n++){const tc=await (await doc.getPage(n)).getTextContent(),rows={};
+    for(const it of tc.items){const y=Math.round(it.transform[5]/3);(rows[y]=rows[y]||[]).push(it)}
+    out.push(...Object.keys(rows).sort((a,b)=>b-a).map(y=>rows[y].sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ')))}return out.join('\n')}
+async function textoFoto(file){const T=await cargaJS('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js','Tesseract');
+  const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=URL.createObjectURL(file)});
+  const sc=Math.min(2,3000/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*sc;c.height=img.height*sc;const x=c.getContext('2d');x.filter='grayscale(1) contrast(1.4)';x.drawImage(img,0,0,c.width,c.height);
+  const w=await T.createWorker('spa',1,{logger:m=>{if(m.status==='recognizing text'){ticketMsg='Leyendo el ticket… '+Math.round(m.progress*100)+'%';const e=$('#tkProg');if(e)e.textContent=ticketMsg}}});
+  const r=await w.recognize(c);await w.terminate();return r.data.text}
+async function leeArchivoTicket(file){ticketMsg=file.type==='application/pdf'?'Leyendo el PDF…':'Preparando el lector (la primera vez tarda un poco)…';render();
+  try{const tx=file.type==='application/pdf'?await textoPDF(file):await textoFoto(file);ticketMsg=aplicaTicket(tx);save()}
+  catch(e){ticketMsg='No he podido leer el ticket'+(navigator.onLine?'':' (hace falta conexión la primera vez)')+'. Prueba con una foto más recta y con buena luz.'}render()}
 function busca(q,max=6,todas=false){const w=norm(q).split(/[^a-z0-9ñ]+/).filter(x=>x.length>1&&!STOP.has(x));if(!w.length)return[];
   const alts=w.map(x=>{const st=x.replace(/(es|s)$/,'').length>2?x.replace(/(es|s)$/,''):x,o=[st,...(SINON[x]||[]),...(SINON[st]||[])];if(x.length>=4)for(const k in SINON)if(k.startsWith(x)||k.startsWith(st))o.push(...SINON[k]);return o});
   const cerca=(a,b)=>{if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,d=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++d>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}return d+(a.length-i)+(b.length-j)<=1};
@@ -588,9 +611,9 @@ function marcaJ(stamp){const now=Date.now(),nm=new Map();
   for(const L of ['compra','otras'])for(const i of S[L]||[]){const j=sinT(i);if(stamp&&lastJ.get(i.id)!==j)i.t=now;nm.set(i.id,j)}
   for(const [k,v] of Object.entries(S.menu||{})){if(!v||typeof v!=='object')continue;const key='m:'+k,j=sinT(v);if(stamp&&lastJ.get(key)!==j)v.t=now;nm.set(key,j)}lastJ=nm}
 function fusiona(R){const del=new Set([...(R.borr||[]),...(S.borr||[])]),L0=S;
-  const dicts=(A,B)=>{for(const K of ['catalogo','vinculos','fotos','precios','fijos','usos']){const m=Object.assign({},A[K]||{},B[K]||{});if(K==='catalogo')for(const k in m)if(del.has('c:'+k))delete m[k];S[K]=m}
+  const dicts=(A,B)=>{for(const K of ['catalogo','vinculos','fotos','precios','fijos','usos','ticketMap']){const m=Object.assign({},A[K]||{},B[K]||{});if(K==='catalogo')for(const k in m)if(del.has('c:'+k))delete m[k];S[K]=m}
     const lb=new Map([...(A.libro||[]),...(B.libro||[])].map(r=>[r.id,r]));S.libro=[...lb.values()].filter(r=>!del.has('r:'+r.id));
-    S.quitados=[...new Set([...(A.quitados||[]),...(B.quitados||[])])]};
+    for(const K of ['quitados','despensa','siempreCompra'])S[K]=[...new Set([...(A[K]||[]),...(B[K]||[])])]};
   const yoCerre=S.cierreAnt&&S.cierreAnt.semana&&R.semana&&S.cierreAnt.semana<=R.semana;
   if(R.semana&&S.semana&&(R.semana>S.semana||(S.semana>R.semana&&!yoCerre))){
     const ids=new Set((R.compra||[]).map(i=>i.id)),mias=(L0.compra||[]).filter(i=>i.origen==='manual'&&!i.hecho&&!ids.has(i.id)&&!del.has(i.id)&&(i.t||0)>(R.at||0));
@@ -802,7 +825,7 @@ V.gastos=()=>{const H=S.historial,T=totales(),nc=Object.keys(S.catalogo).length;
 ${sample?`${imgOK?`<label class="fl">Foto o captura del ticket<input type="file" id="tkImg" accept="image/*"></label>`:''}
 <label class="fl">${imgOK?'O pega':'Pega'} aquí el texto del ticket<textarea id="tkTxt" rows="3" placeholder="CEBOLLA MALLA 1KG   1,35"></textarea></label>
 <div class="row" style="margin-top:10px"><button class="btn" data-act="ticket" ${busy?'disabled':''}>Leer ticket</button>${S.real?`<button class="btn alt" data-act="sinreal">Volver al estimado</button>`:''}<span class="prog">${esc(ticketMsg)}</span></div>`
-:`<label class="fl">Pega aquí el texto del ticket<textarea id="tkTxt2" rows="4" placeholder="1 ESP VERDE FINO   4,00"></textarea></label><p class="note" style="margin:4px 0 0">En el iPhone: abre la foto del ticket, mantén el dedo sobre el texto → Seleccionar todo → Copiar.</p><div class="row" style="margin-top:8px"><button class="btn" data-act="ticketLocal">Leer ticket</button><span class="prog">${esc(ticketMsg)}</span></div><div class="prl" style="margin-top:10px">O solo el total <input id="realTot" inputmode="decimal" placeholder="€" style="width:120px" value="${S.real?String(S.real.total).replace('.',','):''}"><button class="btn" data-act="realman">Guardar</button></div>${S.real?`<button class="btn alt" data-act="sinreal" style="margin-top:8px">Volver al estimado</button>`:''}`}</div>
+:`<label class="btn full" style="text-align:center;cursor:pointer">📷 Foto del ticket o PDF<input type="file" id="tkFile" accept="image/*,application/pdf" hidden></label><p class="prog" id="tkProg" style="margin:8px 0 0">${esc(ticketMsg)}</p><p class="note" style="margin:6px 0 0">Haz la foto con el ticket estirado, recto y con buena luz. Si pedís el <b>ticket digital</b> en caja, os llega en PDF y se lee perfecto.</p><details style="margin-top:8px"><summary class="note">O pegar el texto</summary><textarea id="tkTxt2" rows="4" placeholder="1 ESP VERDE FINO   4,00"></textarea><button class="btn alt" data-act="ticketLocal" style="margin-top:6px">Leer texto</button></details><div class="prl" style="margin-top:10px">O solo el total <input id="realTot" inputmode="decimal" placeholder="€" style="width:120px" value="${S.real?String(S.real.total).replace('.',','):''}"><button class="btn" data-act="realman">Guardar</button></div>${S.real?`<button class="btn alt" data-act="sinreal" style="margin-top:8px">Volver al estimado</button>`:''}`}</div>
 ${S.cierreAnt?`<div class="box" style="margin-top:14px"><h3>¿Cerraste la semana sin querer?</h3><p class="note" style="margin-top:4px">Vuelve todo como estaba en la semana del ${esc(fSem(S.cierreAnt.semana))}: menú, recetas y lista.</p><button class="btn alt full" data-act="deshazCierre">Deshacer el cierre</button></div>`:''}<div class="box" style="margin-top:14px"><h3>Cerrar la semana</h3><p class="note" style="margin-top:4px">Guarda el gasto, vacía las listas y empieza la semana siguiente. Tu catálogo, recetas y elecciones se quedan.</p>
 <div class="row" style="margin-top:10px">${confirmCierre?`<span>¿Guardar ${eur(T.t)} y empezar la semana del ${esc(fSem(lunesDe(S.semana,1)))}?</span><button class="btn" data-act="cerrar">Sí, cerrar</button><button class="btn alt" data-act="nocerrar">Cancelar</button>`:`<button class="btn alt" data-act="precerrar">Cerrar la semana del ${esc(fSem(S.semana))}</button>`}</div></div>`;
   if(!H.length)return h+`<div class="empty" style="margin-top:14px">Aquí verás cuánto se va cada semana en Mercadona, mercado, droguería y farmacia.</div>`;
@@ -846,7 +869,7 @@ async function buscar(keys,otras){
 
 function hashLista(){return comidas().filter(cocina).map(c=>{const r=elegidaDe(c);return r?c.k+':'+r.nombre+':'+c.extra:''}).join('|')}
 let autoT=null;function autoLista(){if(busy||tab!=='compra'||superM)return;const h=hashLista();if(!h.replace(/\|/g,'')||h===S.listaHash)return;clearTimeout(autoT);autoT=setTimeout(()=>{if(!busy&&hashLista()!==S.listaHash)hacerLista()},150)}
-async function hacerLista(){const prev=S.compra.filter(i=>i.origen==='auto'),keep=(arr)=>{const Q=new Set([...(S.quitados||[]),...(S.despensa||[])]),out=[];for(const n of arr){const kk=norm(n.ing||n.producto);if(Q.has(kk))continue;const o=prev.find(x=>norm(x.ing||x.producto)===kk);if(o){n.id=o.id;n.tengo=o.tengo;n.hecho=o.hecho;if(o.rev)n.rev=true;if(o.ok&&!n.ok)Object.assign(n,{producto:o.producto,formato:o.formato,precio:o.precio,seccion:o.seccion,ok:true,envases:o.envases})}else if(!n.tengo)n.rev=true;out.push(n)}return out},lapidas=()=>{const v=new Set(S.compra.map(i=>i.id));prev.forEach(i=>{if(!v.has(i.id))marcaB(i.id)})};S.listaHash=hashLista();
+async function hacerLista(){const prev=S.compra.filter(i=>i.origen==='auto'),keep=(arr)=>{const Q=new Set([...(S.quitados||[]),...(S.despensa||[])]),OK=new Set(S.siempreCompra||[]),out=[];for(const n of arr){const kk=norm(n.ing||n.producto);if(Q.has(kk))continue;const o=prev.find(x=>norm(x.ing||x.producto)===kk);if(o){n.id=o.id;n.tengo=o.tengo;n.hecho=o.hecho;if(o.rev)n.rev=true;if(o.ok&&!n.ok)Object.assign(n,{producto:o.producto,formato:o.formato,precio:o.precio,seccion:o.seccion,ok:true,envases:o.envases})}else if(!n.tengo&&!OK.has(kk))n.rev=true;out.push(n)}return out},lapidas=()=>{const v=new Set(S.compra.map(i=>i.id));prev.forEach(i=>{if(!v.has(i.id))marcaB(i.id)})};S.listaHash=hashLista();
   const sel=comidas().filter(cocina).map(c=>({c,r:elegidaDe(c)})).filter(x=>x.r);
   const lines=[],ex={};
   for(const {c,r} of sel){const f=(2+c.extra)/2,dd=`${DIAS[c.d].slice(0,3)} ${c.m}`;for(const g of (r.ingredientes||[])){if(!g.nombre)continue;
@@ -950,11 +973,11 @@ document.addEventListener('click',e=>{
   else if(a==='usaBase'){const c=comidas().find(x=>x.k===k),b=c&&recBase(c.plato);if(b){S.recetas[k]={plato:c.plato,op:[b.r]};S.elegida[k]=0;delete S.mias[k];if(S.sinRec)delete S.sinRec[k];recOpen=null;save();render()}}
   else if(a==='sinrec'){const c=comidas().find(x=>x.k===k);delete S.recetas[k];delete S.elegida[k];delete S.mias[k];S.sinRec=S.sinRec||{};if(c)S.sinRec[k]=c.plato;recOpen=null;save();render();status('Plato sin receta: sus ingredientes salen de la lista.')}
   else if(item&&a==='rvT'){item.tengo=true;delete item.rev;save();render();status('«'+item.producto+'»: lo tenéis.',()=>{item.tengo=false;item.rev=true;save();render()})}
-  else if(item&&a==='rvC'){delete item.rev;save();render()}
+  else if(item&&a==='rvC'){delete item.rev;S.siempreCompra=[...new Set([...(S.siempreCompra||[]),norm(item.ing||item.producto)])];save();render()}
   else if(item&&a==='rvS'){const kk=norm(item.ing||item.producto);S.despensa=[...new Set([...(S.despensa||[]),kk])];quitaSilencio(item.id);status('«'+(item.ing||item.producto)+'»: ya no lo añadiré de las recetas.',()=>{S.despensa=(S.despensa||[]).filter(x=>x!==kk);S.listaHash='';save();render()})}
   else if(a==='despDel'){S.despensa=(S.despensa||[]).filter(x=>x!==t.dataset.n);S.listaHash='';save();render()}
   else if(a==='ticketLocal'){const tx=($('#tkTxt2')||{}).value||'';ticketMsg=aplicaTicket(tx);save();render()}
-  else if(a==='rvTodo'){S.compra.forEach(i=>{delete i.rev});save();render()}
+  else if(a==='rvTodo'){const add=S.compra.filter(i=>i.rev&&!i.tengo).map(i=>norm(i.ing||i.producto));S.siempreCompra=[...new Set([...(S.siempreCompra||[]),...add])];S.compra.forEach(i=>{delete i.rev});save();render()}
   else if(a==='nwno'){nwNo=true;render()}
   else if(a==='dejartodo'){const P=S.compra.filter(i=>!i.tengo&&!okI(i));P.forEach(i=>i.ok=true);trayOpen=false;save();render();status(P.length+' productos dados por buenos.',()=>{P.forEach(i=>delete i.ok);save();render()})}
   else if(a==='copiaurl'){try{navigator.clipboard.writeText(APPURL).then(()=>status('Enlace copiado.'))}catch(x){status(APPURL)}}
@@ -1070,6 +1093,7 @@ document.addEventListener('input',e=>{const t=e.target;if(t.id==='libQ'){libQ=t.
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.plato){render();return}
   if(ed&&t.dataset.ei&&t.dataset.f==='nombre'){const g=ed.ingredientes[+t.dataset.ei],c=g.merc&&catItems().find(x=>x.k===t.value);if(c){g.nombre=c.n;g.formato=c.f;g.precio=c.p;render();return}}
+  if(t.id==='tkFile'&&t.files&&t.files[0]){leeArchivoTicket(t.files[0]);return}
   if(t.dataset.foto&&t.files&&t.files[0]){subeFoto(t.dataset.foto,t.files[0]);return}
   if(t.dataset.sec){const it=S.compra.find(x=>x.id===t.dataset.sec);if(it){it.seccion=t.value;const c=S.catalogo[ckey(it)];if(c)c.sec=t.value;save();status('Sección cambiada a '+t.value+'.');render()}return}
   if(t.dataset.usa){const k=t.dataset.usa;if(t.value){S.mias[k]=t.value;S.elegida[k]=2}else{delete S.mias[k];if(S.elegida[k]===2)delete S.elegida[k]}save();render();return}
