@@ -261,7 +261,7 @@ const SB_URL='https://jxswqiirvlyggrdidqnc.supabase.co',SB_KEY='sb_publishable_R
 const CASA=['lostinlaparra@gmail.com','mariateland@gmail.com'];
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 window.CABAC_SB=sb;
-window.CABAC_BUILD='1795946631';
+window.CABAC_BUILD='1795947063';
 {let mirando=false;const mira=async()=>{if(mirando||document.hidden)return;mirando=true;try{const t=await (await fetch('./?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/CABAC_BUILD='(\d+)'/);
   if(m&&m[1]!==window.CABAC_BUILD){const ae=document.activeElement;if(!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))location.reload();}}catch(e){}mirando=false};
  document.addEventListener('visibilitychange',mira);window.addEventListener('focus',mira);setInterval(mira,30*60*1000);setTimeout(mira,4000);}
@@ -371,7 +371,7 @@ function rHoy(){let d=hoyIdx(),M=null;if(d===-1&&S.menuPrev){d=6;M=S.menuPrev}if
   return`<div class="hoy"><div class="hk">HOY · ${esc(DIAS[d].toUpperCase())}</div>${cs.map(c=>{const t=c.fuera?'Comemos fuera':c.tupper?(c.plato?'Tupper: '+c.plato:'Tupper'):(c.plato||'Sin decidir');const r=c.k&&cocina(c)&&elegidaDe(c);
   return`<div class="hl"><span class="ml">${c.m==='comida'?'Comida':'Cena'}</span><b>${esc(t)}</b>${r?`<button class="mini" data-act="cocina" data-k="${c.k}">Cocinar ▶</button>`:'<span></span>'}</div>`}).join('')}</div>`}
 function mediaSem(){const H=S.historial||[];return H.length>=2?H.reduce((a,x)=>a+x.total,0)/H.length:null}
-let libQ='',libF='';
+let libQ='',libF='',verComp=false;
 const yo=()=>window.CABAC_YO||(window.CABAC_SB?null:'S'),QUIEN={S:'Sora',M:'Mariate'};
 function detectaNuevos(aviso){let v=null;try{v=JSON.parse(localStorage.getItem('cabacVistos'))}catch(e){}const Y=yo();
   const N=Y&&v?S.compra.filter(i=>i.por&&i.por!==Y&&!v.includes(i.id)&&!i.hecho):[];N.forEach(i=>nuevos.add(i.id));
@@ -549,14 +549,16 @@ function leeTicket(tx){const L=String(tx).split(/\n/).map(x=>x.replace(/\s+/g,' 
     if(m=/^(?:\d{1,2}\s+)?([a-zñáéíóú][^€\d]{2,})$/i.exec(l))pend=m[1].trim()}
   return{items:out,total}}
 function aplicaTicket(tx){const R=leeTicket(tx);if(!R.items.length&&R.total==null)return'No he encontrado líneas de productos. Copia el texto del ticket entero y pégalo.';
-  S.ticketMap=S.ticketMap||{};let nuevos=0,act=0;
+  S.ticketMap=S.ticketMap||{};let nuevos=0,act=0,marcados=0;
   for(const it of R.items){const key=tkey(it.t);let k=S.ticketMap[key];
     if(!k||!S.catalogo[k]){const nom=bonito(it.t),c=busca(nom,1,true)[0];if(c&&!it.kg)k=c.k;else{k=null}}
     if(k){S.catalogo[k].precio=it.kg?it.pk:it.p;S.catalogo[k].f=new Date().toISOString().slice(0,10);act++}
     else{k=ponCat(bonito(it.t),it.kg?'1 kg a granel':'',it.kg?it.pk:it.p,guessSec(bonito(it.t)));nuevos++}
-    S.ticketMap[key]=k}
+    S.ticketMap[key]=k;
+    const nom=bonito(it.t);for(const i of S.compra){if(i.hecho)continue;const ws=norm(i.ing||i.producto).replace(/(es|s)\b/g,'').split(/[^a-z0-9ñ]+/).filter(v=>v.length>2&&!STOP.has(v));
+      if(ckey(i)===k||norm(i.producto)===norm(nom)||ws.length&&ws.every(v=>norm(k+' '+nom).includes(v))){i.hecho=true;delete i.rev;marcados++}}}
   if(R.total!=null)S.real={total:R.total};
-  return`Leídas ${R.items.length} líneas: ${act} precios actualizados y ${nuevos} productos nuevos en el catálogo.${R.total!=null?' Gasto real: '+eur(R.total)+'.':''}`}
+  return`Leídas ${R.items.length} líneas: ${act} precios actualizados y ${nuevos} productos nuevos en el catálogo; ${marcados} de la lista marcados como comprados.${R.total!=null?' Gasto real: '+eur(R.total)+'.':''}`}
 function busca(q,max=6,todas=false){const w=norm(q).split(/[^a-z0-9ñ]+/).filter(x=>x.length>1&&!STOP.has(x));if(!w.length)return[];
   const alts=w.map(x=>{const st=x.replace(/(es|s)$/,'').length>2?x.replace(/(es|s)$/,''):x,o=[st,...(SINON[x]||[]),...(SINON[st]||[])];if(x.length>=4)for(const k in SINON)if(k.startsWith(x)||k.startsWith(st))o.push(...SINON[k]);return o});
   const cerca=(a,b)=>{if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,d=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++d>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}return d+(a.length-i)+(b.length-j)<=1};
@@ -753,7 +755,10 @@ ${car.length?`<div class="sec">En el carro (${car.length})</div>${car.map(rRow).
 <div class="sbox"><input type="search" id="qAdd" value="${esc(qAdd)}" placeholder="Añadir: escribe o pega de Mercadona…" autocomplete="off" aria-label="Añadir a la lista"><div id="sug">${rSug()}</div></div>${!qAdd.trim()?(()=>{const L=siempre();return L.length?`<div class="lds"><span class="lt">Lo de siempre</span><div class="chips">${L.map(c=>`<button data-act="cadd" data-c="${esc(c.k)}" aria-label="Añadir ${esc(c.n)}">${esc(corto(c.n))}</button>`).join('')}</div></div>`:''})():''}
 ${busy?`<p class="prog">${esc(busy)}</p>`:''}${rRev()}${rTray()}`;
   if(!it.length)h+=`<div class="empty">La lista está vacía. Cuando elijas recetas, la lista se hará sola. También puedes añadir cosas con el buscador.</div>`;
-  for(const s of secs()){const g=it.filter(i=>i.seccion===s);if(g.length)h+=`<div class="sec">${esc(s)}</div>`+g.map(rRow).join('')}
+  const pend=it.filter(i=>!i.hecho),hech=it.filter(i=>i.hecho);
+  if(pend.length>1)h+=`<div class="row" style="justify-content:flex-end;margin-top:6px"><button class="mini" data-act="todoComprado">✓ Ya está todo comprado</button></div>`;
+  for(const s of secs()){const g=pend.filter(i=>i.seccion===s);if(g.length)h+=`<div class="sec">${esc(s)}</div>`+g.map(rRow).join('')}
+  if(hech.length)h+=`<button class="pbar" style="background:var(--soft);color:var(--g)" data-act="verComprado" aria-expanded="${verComp}"><span>✓ Comprado (${hech.length})</span><span class="chev">${verComp?'⌃':'›'}</span></button>${verComp?hech.map(rRow).join(''):''}`;
   if(it.length)h+=`<p class="hint">Desliza ← para quitar · → si ya lo tenéis</p>`;
   h+=rProx();if(it.length)h+=shareBox();
   return h};
@@ -940,6 +945,8 @@ document.addEventListener('click',e=>{
   else if(a==='open'){openRow=openRow===id?null:id;altOpen=openRow&&item&&!okI(item)?id:null;render()}
   else if(a==='super'){superM=!superM;wake(superM);openRow=null;ordOpen=false;scrollTo(0,0);render()}
   else if(a==='trayT'){trayOpen=!trayOpen;render()}
+  else if(a==='verComprado'){verComp=!verComp;render()}
+  else if(a==='todoComprado'){const P=S.compra.filter(i=>!i.hecho&&!i.tengo);P.forEach(i=>{i.hecho=true;delete i.rev});save();render();status(P.length+' productos marcados como comprados.',()=>{P.forEach(i=>i.hecho=false);save();render()})}
   else if(a==='usaBase'){const c=comidas().find(x=>x.k===k),b=c&&recBase(c.plato);if(b){S.recetas[k]={plato:c.plato,op:[b.r]};S.elegida[k]=0;delete S.mias[k];if(S.sinRec)delete S.sinRec[k];recOpen=null;save();render()}}
   else if(a==='sinrec'){const c=comidas().find(x=>x.k===k);delete S.recetas[k];delete S.elegida[k];delete S.mias[k];S.sinRec=S.sinRec||{};if(c)S.sinRec[k]=c.plato;recOpen=null;save();render();status('Plato sin receta: sus ingredientes salen de la lista.')}
   else if(item&&a==='rvT'){item.tengo=true;delete item.rev;save();render();status('«'+item.producto+'»: lo tenéis.',()=>{item.tengo=false;item.rev=true;save();render()})}
