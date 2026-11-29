@@ -261,7 +261,7 @@ const SB_URL='https://jxswqiirvlyggrdidqnc.supabase.co',SB_KEY='sb_publishable_R
 const CASA=['lostinlaparra@gmail.com','mariateland@gmail.com'];
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 window.CABAC_SB=sb;
-window.CABAC_BUILD='1795948857';
+window.CABAC_BUILD='1795948961';
 {let mirando=false;const mira=async()=>{if(mirando||document.hidden)return;mirando=true;try{const t=await (await fetch('./?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/CABAC_BUILD='(\d+)'/);
   if(m&&m[1]!==window.CABAC_BUILD){const ae=document.activeElement;if(!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))location.reload();}}catch(e){}mirando=false};
  document.addEventListener('visibilitychange',mira);window.addEventListener('focus',mira);setInterval(mira,30*60*1000);setTimeout(mira,4000);}
@@ -425,7 +425,7 @@ async function sube(){clearTimeout(tRetry);if(!db){pend=false;return}pend=true;
   catch(e){pend=false;fallo=true;offl();tRetry=setTimeout(()=>{if(sucio)sube()},navigator.onLine?10000:30000)}}
 window.addEventListener('online',()=>{offl();if(sucio)sube();else refrescar()});
 window.addEventListener('offline',offl);
-const porDefFuera=(d,m,v)=>!!((S.cfg||{}).labFuera&&m==='comida'&&d>=2&&!v.casa&&!(v.plato||'').trim()&&!v.tupper);
+const porDefFuera=(d,m,v)=>false;
 function modoDe(k){const [d,m]=k.split('-'),v=S.menu[k]||{};return v.fuera||porDefFuera(+d,m,v)?'fuera':v.tupper?'tupper':'cocina'}
 function comidas(){const out=[];for(let d=0;d<7;d++)for(const m of ['comida','cena']){const k=d+'-'+m,v=S.menu[k]||{};out.push({k,d,m,plato:(v.plato||'').trim(),fuera:!!v.fuera||porDefFuera(d,m,v),tupper:!!v.tupper,extra:+v.extra||0})}return out}
 const cocina=c=>c.plato&&!c.fuera&&!c.tupper;
@@ -804,7 +804,7 @@ ${S.otras.length?shareBox():''}`};
 const MAS={cong:'Congelador',ajustes:'Ajustes',datos:'Copia de seguridad',libro:'Mis recetas',cat:'Catálogo de Mercadona',gastos:'Ticket y gastos',compartir:'Compartir con Mariate'};
 V.mas=()=>`<h2>Más</h2><div class="mlist" style="margin-top:14px">
 <button class="mbtn" data-tab="cong"><span>❄️ Congelador<small>${(S.congelador||[]).length?(S.congelador||[]).length+' cosas: las recetas lo usan antes de comprar':'Apunta lo que tenéis congelado'}</small></span></button>
-<button class="mbtn" data-tab="ajustes"><span>Ajustes<small>Comidas entre semana y presupuesto</small></span></button>
+<button class="mbtn" data-tab="ajustes"><span>Ajustes<small>Presupuesto semanal</small></span></button>
 <button class="mbtn" data-tab="libro"><span>Mis recetas<small>${S.libro.length} guardadas</small></span></button>
 <button class="mbtn" data-tab="cat"><span>Catálogo de Mercadona<small>${Object.keys(S.catalogo).length} productos con precio</small></span></button>
 <button class="mbtn" data-tab="gastos"><span>Ticket y gastos<small>Leer el ticket, cerrar la semana, historial</small></span></button>
@@ -815,8 +815,6 @@ V.cong=()=>{const C=S.congelador||[];return`<h2>❄️ Congelador</h2>
 <p class="note" style="margin:6px 0 12px">El número es para cuántas veces da. Cuando una receta lo pide, sale en la lista como «del congelador» y no se compra; al cerrar la semana se descuenta.</p>
 ${C.length?C.map(c=>`<div class="ordr" style="grid-template-columns:minmax(0,1fr) 44px 44px 44px"><span>${esc(c.n)} <small class="note">× ${esc(c.q)}</small></span><button data-act="congMas" data-id="${c.id}" aria-label="Uno más de ${esc(c.n)}">+</button><button data-act="congMenos" data-id="${c.id}" aria-label="Uno menos de ${esc(c.n)}">−</button><button data-act="congDel" data-id="${c.id}" aria-label="Quitar ${esc(c.n)}">✕</button></div>`).join(''):'<div class="empty">Nada apuntado todavía.</div>'}`};
 V.ajustes=()=>{const c=S.cfg||{};return`<h2>Ajustes</h2>
-<div class="box" style="margin-top:14px"><h3>Comidas de lunes a viernes</h3><p class="note" style="margin:4px 0 10px">Si entre semana no coméis en casa, las comidas de lunes a viernes salen como «Fuera» y no entran en la lista. Cualquier día se puede cambiar a «Cocinamos».</p>
-<button class="btn ${c.labFuera?'':'alt'} full" data-act="cfgLab" aria-pressed="${!!c.labFuera}">${c.labFuera?'✓ Entre semana comemos fuera':'Entre semana comemos fuera'}</button></div>
 <div class="box" style="margin-top:14px"><h3>Presupuesto semanal</h3><p class="note" style="margin:4px 0 10px">La lista avisa si la compra estimada se pasa.</p>
 <div class="prl">Tope por semana <input id="cfgPres" inputmode="decimal" placeholder="€" style="width:110px" value="${c.presu?String(c.presu).replace('.',','):''}"><button class="btn" data-act="cfgPres">Guardar</button></div></div>`};
 let impConf=false,impTxtM='';
