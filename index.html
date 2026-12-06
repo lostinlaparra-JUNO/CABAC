@@ -261,7 +261,7 @@ const SB_URL='https://jxswqiirvlyggrdidqnc.supabase.co',SB_KEY='sb_publishable_R
 const CASA=['lostinlaparra@gmail.com','mariateland@gmail.com'];
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 window.CABAC_SB=sb;
-window.CABAC_BUILD='1795948961';
+window.CABAC_BUILD='1796563249';
 {let mirando=false;const mira=async()=>{if(mirando||document.hidden)return;mirando=true;try{const t=await (await fetch('./?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/CABAC_BUILD='(\d+)'/);
   if(m&&m[1]!==window.CABAC_BUILD){const ae=document.activeElement;if(!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))location.reload();}}catch(e){}mirando=false};
  document.addEventListener('visibilitychange',mira);window.addEventListener('focus',mira);setInterval(mira,30*60*1000);setTimeout(mira,4000);}
@@ -290,6 +290,8 @@ sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'){modoNueva=true;setTi
 const doc=id=>({
   async get(){const {data,error}=await sb.from('estado').select('doc').eq('id',id).maybeSingle();if(error)throw error;return {data:()=>data?data.doc:null}},
   async set(v){const {data:{session}}=await sb.auth.getSession();const {error}=await sb.from('estado').upsert({id,doc:v,at:(v&&v.at)||Date.now(),updated_by:session&&session.user.email});if(error)throw error},
+  async setIf(v,prevAt){const {data:{session}}=await sb.auth.getSession();const who=session&&session.user.email;if(prevAt==null){const {error}=await sb.from('estado').upsert({id,doc:v,at:v.at,updated_by:who});if(error)throw error;return true}
+    const {data,error}=await sb.from('estado').update({doc:v,at:v.at,updated_by:who}).eq('id',id).eq('at',prevAt).select('id');if(error)throw error;return !!(data&&data.length)},
   async delete(){const {error}=await sb.from('estado').delete().eq('id',id);if(error)throw error},
   onSnapshot(cb){const ch=sb.channel('estado-'+id.replace(/\W/g,'_')).on('postgres_changes',{event:'*',schema:'public',table:'estado',filter:'id=eq.'+id},p=>{if(p.new&&p.new.doc)cb({data:()=>p.new.doc})}).subscribe();return()=>sb.removeChannel(ch)}
 });
@@ -371,7 +373,7 @@ function rHoy(){let d=hoyIdx(),M=null;if(d===-1&&S.menuPrev){d=6;M=S.menuPrev}if
   return`<div class="hoy"><div class="hk">HOY · ${esc(DIAS[d].toUpperCase())}</div>${cs.map(c=>{const t=c.fuera?'Comemos fuera':c.tupper?(c.plato?'Tupper: '+c.plato:'Tupper'):(c.plato||'Sin decidir');const r=c.k&&cocina(c)&&elegidaDe(c);
   return`<div class="hl"><span class="ml">${c.m==='comida'?'Comida':'Cena'}</span><b>${esc(t)}</b>${r?`<button class="mini" data-act="cocina" data-k="${c.k}">Cocinar ▶</button>`:'<span></span>'}</div>`}).join('')}</div>`}
 function mediaSem(){const H=S.historial||[];return H.length>=2?H.reduce((a,x)=>a+x.total,0)/H.length:null}
-let libQ='',libF='',verComp=false;
+let libQ='',libF='',verComp=false,revOpen=false;
 const congN=x=>norm(x).replace(/(es|s)\b/g,'').split(/[^a-z0-9ñ]+/).filter(v=>v.length>2&&!STOP.has(v));
 function enCong(ing){const ws=congN(ing);if(!ws.length)return null;return (S.congelador||[]).find(c=>{const cw=congN(c.n);return ws.every(v=>cw.some(w=>w.startsWith(v)||v.startsWith(w)))||cw.length&&cw.every(v=>ws.some(w=>w.startsWith(v)||v.startsWith(w)))})||null}
 const yo=()=>window.CABAC_YO||(window.CABAC_SB?null:'S'),QUIEN={S:'Sora',M:'Mariate'};
@@ -418,9 +420,13 @@ function save(){
   setSucio(true);clearTimeout(tSave);pend=true;tSave=setTimeout(sube,700);
 }
 async function sube(){clearTimeout(tRetry);if(!db){pend=false;return}pend=true;
-  try{const ref=db.doc('app/estado');
-    try{const r=val(await ref.get());if(r&&r.json&&r.at>lastAt){fusiona(Object.assign(JSON.parse(r.json),{at:r.at}));marcaJ(false);try{localStorage.setItem('menuSora',JSON.stringify(S))}catch(e){}render()}}catch(e){console.warn('fusiona',e)}
-    const at=Date.now();await ref.set({json:JSON.stringify(S),at});lastAt=at;pend=false;fallo=false;setSucio(false);
+  try{const ref=db.doc('app/estado');let hecho=false;
+    for(let n=0;n<5&&!hecho;n++){const r=val(await ref.get());
+      if(r&&r.json&&r.at>lastAt){try{fusiona(Object.assign(JSON.parse(r.json),{at:r.at}));marcaJ(false);try{localStorage.setItem('menuSora',JSON.stringify(S))}catch(e){}render()}catch(e){console.warn('fusiona',e)}}
+      const at=Math.max(Date.now(),(r&&r.at||0)+1);
+      if(typeof ref.setIf==='function'){hecho=await ref.setIf({json:JSON.stringify(S),at},r?r.at:null);if(!hecho){lastAt=Math.min(lastAt,(r&&r.at||0));continue}}else{await ref.set({json:JSON.stringify(S),at});hecho=true}
+      lastAt=at}
+    if(!hecho){const at=Date.now();await ref.set({json:JSON.stringify(S),at});lastAt=at}pend=false;fallo=false;setSucio(false);
     if(!oyendo)escucha()}
   catch(e){pend=false;fallo=true;offl();tRetry=setTimeout(()=>{if(sucio)sube()},navigator.onLine?10000:30000)}}
 window.addEventListener('online',()=>{offl();if(sucio)sube();else refrescar()});
@@ -482,7 +488,8 @@ function arregla(){let ch=migraSab();if(siembra())ch=true;if(recupera())ch=true;
 function rPm(id){const x=pmTmp[id];if(!x)return'';return`<button class="sgi" data-act="regpick" data-id="${id}"><span><b>Usar: ${esc(x.n)}</b><br><span class="fm">${esc(x.f)} · ${x.p!=null?eur(x.p):'sin precio'} · ${esc(x.sec)}</span></span></button>`}
 let trSkip=[];
 function rRev(){const R=S.compra.filter(i=>i.rev&&!i.tengo&&!i.hecho);if(!R.length)return'';
-  return`<div class="rev"><b>${R.length} ingrediente${R.length>1?'s':''} de las recetas</b><span>¿Hay algo en casa o en el congelador?</span>${R.map(i=>`<div class="rvr"><span>${esc(i.producto)}${i.formato?' · '+esc(i.formato):''}<small>${esc(i.para||'')}</small></span><button data-act="rvT" data-id="${i.id}">Lo tenemos</button><button class="c" data-act="rvC" data-id="${i.id}">Comprar</button><button class="sh" data-act="rvS" data-id="${i.id}" title="No volver a preguntar: siempre hay en casa">Siempre hay</button></div>`).join('')}<button class="btn full" data-act="rvTodo">Comprar todo lo demás</button></div>`}
+  if(!revOpen)return`<button class="pbar" style="background:var(--soft);color:var(--g)" data-act="revT"><span>🧾 ${R.length} ingrediente${R.length>1?'s':''} de las recetas ya en la lista · ¿tenéis alguno?</span><span class="chev">›</span></button>`;
+  return`<div class="rev"><b>${R.length} ingrediente${R.length>1?'s':''} de las recetas</b><span>¿Hay algo en casa o en el congelador?</span>${R.map(i=>`<div class="rvr"><span>${esc(i.producto)}${i.formato?' · '+esc(i.formato):''}<small>${esc(i.para||'')}</small></span><button data-act="rvT" data-id="${i.id}">Lo tenemos</button><button class="c" data-act="rvC" data-id="${i.id}">Comprar</button><button class="sh" data-act="rvS" data-id="${i.id}" title="No volver a preguntar: siempre hay en casa">Siempre hay</button></div>`).join('')}<button class="btn full" data-act="rvTodo">Comprar todo lo demás</button><button class="btn alt full" style="margin-top:6px" data-act="revT">Cerrar</button></div>`}
 function rTray(){const P=S.compra.filter(i=>!i.tengo&&!okI(i));if(!P.length)return'';const n=P.length;
   return`<button class="pbar" data-act="trayT" aria-expanded="${trayOpen}"><span class="pd"></span>${n} producto${n>1?'s':''} por concretar<span class="chev">${trayOpen?'⌃':'›'}</span></button>${trayOpen?rTrayB():''}`}
 function rTrayB(){let P=S.compra.filter(i=>!i.tengo&&!okI(i));
@@ -883,8 +890,9 @@ async function buscar(keys,otras){
 }
 
 function hashLista(){return comidas().filter(cocina).map(c=>{const r=elegidaDe(c);return r?c.k+':'+r.nombre+':'+c.extra:''}).join('|')}
-let autoT=null;function autoLista(){if(busy||tab!=='compra'||superM)return;const h=hashLista();if(!h.replace(/\|/g,'')||h===S.listaHash)return;clearTimeout(autoT);autoT=setTimeout(()=>{if(!busy&&hashLista()!==S.listaHash)hacerLista()},150)}
-async function hacerLista(){const prev=S.compra.filter(i=>i.origen==='auto'),keep=(arr)=>{const Q=new Set([...(S.quitados||[]),...(S.despensa||[])]),OK=new Set(S.siempreCompra||[]),out=[];for(const n of arr){const kk=norm(n.ing||n.producto);if(Q.has(kk))continue;const o=prev.find(x=>norm(x.ing||x.producto)===kk);if(o){n.id=o.id;n.tengo=n.cong?true:o.tengo;n.hecho=o.hecho;if(o.rev)n.rev=true;if(o.ok&&!n.ok)Object.assign(n,{producto:o.producto,formato:o.formato,precio:o.precio,seccion:o.seccion,ok:true,envases:o.envases})}else if(!n.tengo&&!n.cong&&!OK.has(kk))n.rev=true;out.push(n)}return out},lapidas=()=>{const v=new Set(S.compra.map(i=>i.id));prev.forEach(i=>{if(!v.has(i.id))marcaB(i.id)})};S.listaHash=hashLista();
+let autoT=null;function autoLista(){if(busy||superM||(sample&&tab!=='compra'))return;const h=hashLista();if(h===S.listaHash)return;clearTimeout(autoT);
+  autoT=setTimeout(function va(){const ae=document.activeElement;if(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)){autoT=setTimeout(va,1200);return}if(!busy&&!superM&&hashLista()!==S.listaHash)hacerLista(true)},tab==='compra'?150:900)}
+async function hacerLista(quiet,){const prev=S.compra.filter(i=>i.origen==='auto'),keep=(arr)=>{const Q=new Set([...(S.quitados||[]),...(S.despensa||[])]),OK=new Set(S.siempreCompra||[]),out=[];for(const n of arr){const kk=norm(n.ing||n.producto);if(Q.has(kk))continue;const o=prev.find(x=>norm(x.ing||x.producto)===kk);if(o){n.id=o.id;n.tengo=n.cong?true:o.tengo;n.hecho=o.hecho;if(o.rev)n.rev=true;if(o.ok&&!n.ok)Object.assign(n,{producto:o.producto,formato:o.formato,precio:o.precio,seccion:o.seccion,ok:true,envases:o.envases})}else if(!n.tengo&&!n.cong&&!OK.has(kk))n.rev=true;out.push(n)}return out},lapidas=()=>{const v=new Set(S.compra.map(i=>i.id));prev.forEach(i=>{if(!v.has(i.id))marcaB(i.id)})};S.listaHash=hashLista();
   const sel=comidas().filter(cocina).map(c=>({c,r:elegidaDe(c)})).filter(x=>x.r);
   const lines=[],ex={};
   for(const {c,r} of sel){const f=(2+c.extra)/2,dd=`${DIAS[c.d].slice(0,3)} ${c.m}`;for(const g of (r.ingredientes||[])){if(!g.nombre)continue;
@@ -906,7 +914,7 @@ async function hacerLista(){const prev=S.compra.filter(i=>i.origen==='auto'),kee
       const dup=man.find(m=>!m.hecho&&(norm(m.producto)===norm(x.producto)||ws.length&&ws.every(v=>norm(m.producto).includes(v))));
       if(dup){if(!(dup.para||'').includes(x.para))dup.para=[dup.para,x.para].filter(Boolean).join(', ');if(x.need){const cv=cubre(x,{f:dup.formato});if(cv.env>(+dup.envases||1))dup.envases=cv.env}continue}
       lista.push(x)}
-    S.compra=[...keep([...exact,...lista]),...man];lapidas();save();tab='compra';render();return}
+    S.compra=[...keep([...exact,...lista]),...man];lapidas();save();if(!quiet)tab='compra';render();return}
   busy='Actualizando la lista con las recetas…';render();
   const p=`Convierte estos ingredientes (recetas de una semana para 2 personas) en la lista de la compra de Mercadona (España).
 - Une los repetidos y suma cantidades.
@@ -927,7 +935,7 @@ Responde SOLO con un array JSON válido: [{"ingrediente":"","producto":"","forma
     if(Array.isArray(arr)){const auto=arr.map(x=>{const k=pkey(x.producto,x.formato),mem=S.precios[k];
       const nq=num(x.necesario_cantidad),nu=['g','ml','ud'].includes(x.necesario_unidad)?x.necesario_unidad:null;
       return{id:uid(),ing:String(x.ingrediente||x.producto||''),need:nq&&nu?{q:nq,u:nu}:null,producto:String(x.producto||''),formato:String(x.formato||''),envases:Math.max(1,Math.round(+x.envases||1)),precio:mem!=null?mem:num(x.precio),estimado:mem==null&&!x.real,seccion:SECC.includes(x.seccion)?x.seccion:'Otros',para:String(x.para||''),sobra:String(x.sobra||''),tengo:!!x.basico,hecho:false,origen:'auto'}}).map(aplicaV);
-      S.compra=[...keep(exact),...keep(auto),...S.compra.filter(i=>i.origen==='manual')];lapidas();save();tab='compra'}}
+      S.compra=[...keep(exact),...keep(auto),...S.compra.filter(i=>i.origen==='manual')];lapidas();save();if(!quiet)tab='compra'}}
   catch(e){errIA(e)}
   busy='';render();
 }
@@ -987,6 +995,7 @@ document.addEventListener('click',e=>{
   else if(a==='cfgLab'){S.cfg=Object.assign({},S.cfg,{labFuera:!(S.cfg||{}).labFuera});S.listaHash='';save();render();status(S.cfg.labFuera?'Las comidas de lunes a viernes salen como «Fuera».':'Las comidas entre semana vuelven a contar.')}
   else if(a==='cfgPres'){const v=num(($('#cfgPres')||{}).value);S.cfg=Object.assign({},S.cfg,{presu:v&&v>0?v:null});save();render();status(v?'Presupuesto: '+eur(v)+' por semana.':'Sin presupuesto.')}
   else if(a==='verComprado'){verComp=!verComp;render()}
+  else if(a==='revT'){revOpen=!revOpen;render()}
   else if(a==='todoComprado'){const P=S.compra.filter(i=>!i.hecho&&!i.tengo);P.forEach(i=>{i.hecho=true;delete i.rev});save();render();status(P.length+' productos marcados como comprados.',()=>{P.forEach(i=>i.hecho=false);save();render()})}
   else if(a==='usaBase'){const c=comidas().find(x=>x.k===k),b=c&&recBase(c.plato);if(b){S.recetas[k]={plato:c.plato,op:[b.r]};S.elegida[k]=0;delete S.mias[k];if(S.sinRec)delete S.sinRec[k];recOpen=null;save();render()}}
   else if(a==='sinrec'){const c=comidas().find(x=>x.k===k);delete S.recetas[k];delete S.elegida[k];delete S.mias[k];S.sinRec=S.sinRec||{};if(c)S.sinRec[k]=c.plato;recOpen=null;save();render();status('Plato sin receta: sus ingredientes salen de la lista.')}
@@ -1102,6 +1111,7 @@ document.addEventListener('paste',e=>{const t=e.target;if(t.id!=='qAdd'||!e.clip
   if(/\n/.test(tx.trim())&&!parseM(tx)){e.preventDefault();t.value=tx.trim().split(/\s*\n\s*/).join(', ');qAdd=t.value;$('#sug').innerHTML=rSug()}});
 document.addEventListener('keydown',e=>{if(e.target.id==='qAdd'&&e.key==='Enter'){e.preventDefault();const b=document.querySelector('#sug [data-act=regm]')||document.querySelector('#sug [data-act=addvarias]')||document.querySelector('#sug .sgi')||document.querySelector('#sug [data-act=addgen]');if(b)b.click();return}
   const t=e.target.closest('[data-act=elige]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.click()}});
+document.addEventListener('focusout',()=>setTimeout(autoLista,50));
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='libQ'){libQ=t.value;render();const n=$('#libQ');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}return}
   if(t.id==='catQ'){catQ=t.value;$('#catL').innerHTML=rCatList();return}
   if(t.id==='qAdd'){qAdd=t.value;$('#sug').innerHTML=rSug();return}
